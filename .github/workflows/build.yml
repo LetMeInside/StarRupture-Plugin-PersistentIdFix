@@ -72,20 +72,91 @@ jobs:
           Write-Host "Commit     : $env:GITHUB_SHA"
           Write-Host "Workspace  : $env:GITHUB_WORKSPACE"
 
+      # Resolve the official release once; its exact commit is used throughout this run.
+      - name: Resolve latest official Plugin SDK release
+        id: resolve_sdk
+        shell: pwsh
+        run: |
+          $repository = "StarRupture-ModLoader/StarRupture-Plugin-SDK"
+          $headers = @{
+            Accept = 'application/vnd.github+json'
+            'X-GitHub-Api-Version' = '2022-11-28'
+            'User-Agent' = 'PersistentIdFix-SDK-Resolver'
+          }
+          $releaseUri = "https://api.github.com/repos/$repository/releases/latest"
+          try {
+            $release = Invoke-RestMethod -Uri $releaseUri -Headers $headers -Method Get
+          }
+          catch {
+            throw "Could not resolve the latest official release for $repository. No alternate revision will be used. $($_.Exception.Message)"
+          }
+          if ([string]::IsNullOrWhiteSpace($release.tag_name) -or $release.tag_name -match '[\r\n]') {
+            throw "GitHub returned no valid published release tag for $repository. No alternate revision will be used."
+          }
+          $encodedTag = [uri]::EscapeDataString($release.tag_name)
+          $commitUri = "https://api.github.com/repos/$repository/commits/$encodedTag"
+          try {
+            $commit = Invoke-RestMethod -Uri $commitUri -Headers $headers -Method Get
+          }
+          catch {
+            throw "Could not resolve release tag '$($release.tag_name)' to a commit for $repository. No alternate revision will be used. $($_.Exception.Message)"
+          }
+          if ($commit.sha -notmatch '^[0-9a-fA-F]{40}$') {
+            throw "Release tag '$($release.tag_name)' for $repository did not resolve to a valid commit SHA."
+          }
+          $commitSha = $commit.sha.ToLowerInvariant()
+          "tag=$($release.tag_name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "commit=$commitSha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Plugin SDK release: $($release.tag_name)"
+          Write-Host "Plugin SDK commit:  $commitSha"
+
       # Official SDK checkout; its root is passed explicitly to MSBuild below.
       - name: Checkout StarRupture Plugin SDK
         uses: actions/checkout@v4
         with:
-          repository: AlienXAXS/StarRupture-Plugin-SDK
-          ref: c00caebf3af1242bee5cfc1a66af8302096a369b
+          repository: StarRupture-ModLoader/StarRupture-Plugin-SDK
+          ref: ${{ steps.resolve_sdk.outputs.commit }}
           path: plugin-sdk
-          submodules: recursive
+          submodules: false
+
+      - name: Initialize pinned Game SDK submodule
+        shell: pwsh
+        run: |
+          $sdkRoot = Join-Path $env:GITHUB_WORKSPACE "plugin-sdk"
+          $modulePaths = git -C $sdkRoot config -f .gitmodules --get-regexp '^submodule\..*\.path$'
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not read the selected Plugin SDK release's submodule declarations."
+          }
+          $gameModule = $null
+          foreach ($line in $modulePaths) {
+            if ($line -match '^submodule\.(.+)\.path\s+StarRupture SDK$') {
+              $gameModule = $Matches[1]
+              break
+            }
+          }
+          if (-not $gameModule) {
+            throw "The selected Plugin SDK release does not declare the expected Game SDK submodule."
+          }
+          $section = "submodule.$gameModule"
+          $declaredUrl = git -C $sdkRoot config -f .gitmodules --get "$section.url"
+          if ($LASTEXITCODE -ne 0 -or $declaredUrl -notmatch '^(https://github\.com/(?:AlienXAXS|StarRupture-ModLoader)/StarRupture-Game-SDK(?:\.git)?|git@github\.com:(?:AlienXAXS|StarRupture-ModLoader)/StarRupture-Game-SDK(?:\.git)?|ssh://git@github\.com/(?:AlienXAXS|StarRupture-ModLoader)/StarRupture-Game-SDK(?:\.git)?)$') {
+            throw "Unexpected Game SDK submodule URL '$declaredUrl'; no URL was changed."
+          }
+          git -C $sdkRoot submodule sync --recursive
+          if ($LASTEXITCODE -ne 0) { throw "Could not synchronize Plugin SDK submodule URLs." }
+          git -C $sdkRoot config --local --replace-all "$section.url" "https://github.com/StarRupture-ModLoader/StarRupture-Game-SDK.git"
+          if ($LASTEXITCODE -ne 0) { throw "Could not set the transferred Game SDK URL locally." }
+          git -C $sdkRoot submodule update --init --recursive
+          if ($LASTEXITCODE -ne 0) { throw "Could not initialize the Game SDK revision pinned by the Plugin SDK release." }
 
       # --------------------------------------------------------
       # Verify the expected SDK location
       # --------------------------------------------------------
       - name: Verify SDK location
         shell: pwsh
+        env:
+          SDK_RELEASE_TAG: ${{ steps.resolve_sdk.outputs.tag }}
+          SDK_COMMIT: ${{ steps.resolve_sdk.outputs.commit }}
         run: |
           $sdkRoot = Join-Path $env:GITHUB_WORKSPACE "plugin-sdk"
           $sdkRoot = [System.IO.Path]::GetFullPath($sdkRoot)
@@ -97,7 +168,26 @@ jobs:
             throw "StarRupture Plugin SDK was not found at: $sdkRoot"
           }
 
-          Write-Host "SDK location verified."
+          $sdkCommit = git -C $sdkRoot rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $sdkCommit -ne $env:SDK_COMMIT) {
+            throw "Plugin SDK checkout mismatch: expected $env:SDK_COMMIT, got $sdkCommit"
+          }
+
+          $gameSdkPath = Join-Path $sdkRoot "StarRupture SDK"
+          $gitlink = git -C $sdkRoot ls-tree HEAD -- "StarRupture SDK"
+          if ($LASTEXITCODE -ne 0 -or $gitlink -notmatch '^160000 commit ([0-9a-fA-F]{40})\s+StarRupture SDK$') {
+            throw "The selected Plugin SDK release has no valid Game SDK submodule gitlink."
+          }
+          $expectedGameSdkCommit = $Matches[1].ToLowerInvariant()
+          $gameSdkCommit = git -C $gameSdkPath rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $gameSdkCommit -ne $expectedGameSdkCommit) {
+            throw "Game SDK submodule mismatch: expected $expectedGameSdkCommit, got $gameSdkCommit"
+          }
+
+          Write-Host "Plugin SDK release: $env:SDK_RELEASE_TAG"
+          Write-Host "Plugin SDK commit:  $sdkCommit"
+          Write-Host "Game SDK commit:    $gameSdkCommit"
+          Write-Host "SDK location and pinned submodule verified."
 
       # --------------------------------------------------------
       # MSBuild
@@ -194,16 +284,24 @@ jobs:
           Write-Host "Destination $env:VERSION_TAG state: $releaseState"
 
       # --------------------------------------------------------
-      # Read supported ModLoader interface range directly from
-      # the SDK used for this build.
+      # Read the plugin requirement and SDK compatibility ceiling.
       # --------------------------------------------------------
-      - name: Read ModLoader interface version
+      - name: Read plugin interface compatibility range
         shell: pwsh
         run: |
+          $projectPropsPath = Join-Path $env:GITHUB_WORKSPACE "Src\PersistentIdFix.props"
+          if (-not (Test-Path $projectPropsPath)) {
+            throw "PersistentIdFix property sheet was not found: $projectPropsPath"
+          }
+          [xml]$projectProps = Get-Content $projectPropsPath -Raw
+          $needsNode = $projectProps.SelectSingleNode("//*[local-name()='PersistentIdFixNeedsInterface']")
+          if (-not $needsNode -or $needsNode.InnerText -notmatch '^\d+$') {
+            throw "Could not read PersistentIdFixNeedsInterface from $projectPropsPath"
+          }
+          $interfaceMin = $needsNode.InnerText.Trim()
+
           $sdkRoot = Join-Path $env:GITHUB_WORKSPACE "plugin-sdk"
-
           $sdkRoot = [System.IO.Path]::GetFullPath($sdkRoot)
-
           $interfaceHeader = Get-ChildItem `
             -Path $sdkRoot `
             -Recurse `
@@ -219,26 +317,27 @@ jobs:
           Write-Host $interfaceHeader.FullName
 
           $content = Get-Content $interfaceHeader.FullName -Raw
-
-          $minMatch = [regex]::Match(
+          $sdkMinMatch = [regex]::Match(
             $content,
             '#define\s+PLUGIN_INTERFACE_VERSION_MIN\s+(\d+)'
           )
-
           $maxMatch = [regex]::Match(
             $content,
             '#define\s+PLUGIN_INTERFACE_VERSION_MAX\s+(\d+)'
           )
 
-          if (-not ($minMatch.Success -and $maxMatch.Success)) {
-            throw "Could not determine ModLoader interface version range"
+          if (-not ($sdkMinMatch.Success -and $maxMatch.Success)) {
+            throw "Could not determine the selected SDK's supported plugin interface range"
           }
 
-          $interfaceMin = $minMatch.Groups[1].Value
+          $sdkInterfaceMin = [int]$sdkMinMatch.Groups[1].Value
           $interfaceMax = $maxMatch.Groups[1].Value
+          if ([int]$interfaceMin -lt $sdkInterfaceMin -or [int]$interfaceMin -gt [int]$interfaceMax) {
+            throw "Plugin interface requirement $interfaceMin is outside the selected SDK range [$sdkInterfaceMin, $interfaceMax]"
+          }
 
-          Write-Host "Interface version minimum: $interfaceMin"
-          Write-Host "Interface version maximum: $interfaceMax"
+          Write-Host "Plugin required interface: $interfaceMin"
+          Write-Host "Selected SDK maximum:      $interfaceMax"
 
           "INTERFACE_VERSION_MIN=$interfaceMin" | Out-File `
             -FilePath $env:GITHUB_ENV `

@@ -114,6 +114,8 @@ namespace PersistentIdFixSourceReadObserver
 
         std::uint64_t successfulReads = 0;
         std::uint64_t recognizedSuccessfulReads = 0;
+        std::uint64_t optionalUnavailableReads = 0;
+        std::uint64_t readErrors = 0;
         std::uint64_t failedReads = 0;
 
         std::uint64_t massReads = 0;

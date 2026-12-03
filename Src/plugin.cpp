@@ -303,7 +303,7 @@ static PluginInfo s_pluginInfo = {
     PERSISTENTIDFIX_VERSION_STRING,
     "Kian369",
     "Reuses unused persistent IDs from the loaded save to prevent persistent ID exhaustion",
-    PLUGIN_INTERFACE_VERSION,
+    PLUGIN_NEEDS_INTERFACE,
     PERSISTENT_ID_FIX_TARGET,
     PLUGIN_GAME_BUILT_CL,
     PluginLoadSetting(PluginReload::MENU) |
@@ -325,6 +325,44 @@ static void OnTick(
 
     const EPluginNetMode netMode =
         g_self->hooks->NetMode->GetNetMode();
+
+#ifdef MODLOADER_CLIENT_BUILD
+    std::uint64_t warningGeneration = 0;
+    bool certificationFailed = false;
+
+    if (g_gameWorldActive)
+    {
+        const auto coverage =
+            PersistentIdFixSourceReadObserver::GetCoverageSnapshot();
+
+        if (coverage.loadGeneration != 0 &&
+            coverage.inventoryCaptured &&
+            coverage.inventoryGeneration == coverage.loadGeneration &&
+            coverage.coverageAttachedToCurrentGeneration &&
+            coverage.attachedLoadGeneration == coverage.loadGeneration)
+        {
+            const AuthorityReadiness readiness =
+                GetAuthorityReadiness(netMode);
+
+            if (readiness == AuthorityReadiness::Authoritative)
+            {
+                warningGeneration = coverage.loadGeneration;
+                certificationFailed =
+                    !coverage.inventoryValid ||
+                    coverage.failedSections != 0 ||
+                    coverage.absentUnsupportedSections != 0;
+            }
+            else if (readiness == AuthorityReadiness::Unresolved)
+            {
+                warningGeneration = coverage.loadGeneration;
+            }
+        }
+    }
+
+    PersistentIdFixUI::CertificationFailureWarning::Update(
+        warningGeneration,
+        certificationFailed);
+#endif
 
     if (g_gameWorldActive)
     {
@@ -627,6 +665,12 @@ static void OnAfterWorldEndPlay(
     LOG_INFO(
         "PersistentIdFix: gameplay world ended: %s",
         worldName != nullptr ? worldName : "<null>");
+
+#ifdef MODLOADER_CLIENT_BUILD
+    PersistentIdFixUI::CertificationFailureWarning::Update(
+        0,
+        false);
+#endif
 
     PersistentIdFixSourceReadObserver::LogCoverage(
         "world-end");
