@@ -74,6 +74,8 @@ namespace
 
     std::atomic<std::uint64_t> g_successfulReads{ 0 };
     std::atomic<std::uint64_t> g_recognizedSuccessfulReads{ 0 };
+    std::atomic<std::uint64_t> g_optionalUnavailableReads{ 0 };
+    std::atomic<std::uint64_t> g_readErrors{ 0 };
     std::atomic<std::uint64_t> g_failedReads{ 0 };
 
     std::atomic<std::uint64_t> g_massReads{ 0 };
@@ -162,6 +164,8 @@ namespace
 
         g_successfulReads.store(0, std::memory_order_relaxed);
         g_recognizedSuccessfulReads.store(0, std::memory_order_relaxed);
+        g_optionalUnavailableReads.store(0, std::memory_order_relaxed);
+        g_readErrors.store(0, std::memory_order_relaxed);
         g_failedReads.store(0, std::memory_order_relaxed);
 
         g_massReads.store(0, std::memory_order_relaxed);
@@ -730,13 +734,18 @@ namespace PersistentIdFixSourceReadObserver
         const void* structType,
         void* destination)
     {
-        if (original == nullptr)
-            return false;
-
         std::shared_lock<std::shared_mutex> sourceReadLock(
             g_sourcePublicationGate);
 
         ObserverFrameGuard observerFrame;
+
+        if (original == nullptr)
+        {
+            g_readErrors.fetch_add(
+                1,
+                std::memory_order_relaxed);
+            return false;
+        }
 
         CapturedSectionName capturedName;
         const SourceSection section =
@@ -931,6 +940,19 @@ namespace PersistentIdFixSourceReadObserver
             g_failedReads.fetch_add(
                 1,
                 std::memory_order_relaxed);
+
+            if (isFlowSaveData || safelyAbsent)
+            {
+                g_optionalUnavailableReads.fetch_add(
+                    1,
+                    std::memory_order_relaxed);
+            }
+            else
+            {
+                g_readErrors.fetch_add(
+                    1,
+                    std::memory_order_relaxed);
+            }
 
             switch (section)
             {
@@ -1271,6 +1293,14 @@ namespace PersistentIdFixSourceReadObserver
             g_recognizedSuccessfulReads.load(
                 std::memory_order_relaxed);
 
+        snapshot.optionalUnavailableReads =
+            g_optionalUnavailableReads.load(
+                std::memory_order_relaxed);
+
+        snapshot.readErrors =
+            g_readErrors.load(
+                std::memory_order_relaxed);
+
         snapshot.failedReads =
             g_failedReads.load(
                 std::memory_order_relaxed);
@@ -1599,12 +1629,13 @@ namespace PersistentIdFixSourceReadObserver
 #endif
 
         LOG_INFO(
-            "PersistentIdFix: source reads [%s]: generation=%llu successful=%llu recognized=%llu failed=%llu",
+            "PersistentIdFix: source reads [%s]: generation=%llu successful=%llu recognized=%llu optionalUnavailable=%llu errors=%llu",
             phase != nullptr ? phase : "<null>",
             static_cast<unsigned long long>(snapshot.loadGeneration),
             static_cast<unsigned long long>(snapshot.successfulReads),
             static_cast<unsigned long long>(snapshot.recognizedSuccessfulReads),
-            static_cast<unsigned long long>(snapshot.failedReads));
+            static_cast<unsigned long long>(snapshot.optionalUnavailableReads),
+            static_cast<unsigned long long>(snapshot.readErrors));
 
         LOG_INFO(
             "PersistentIdFix: saved high-water [%s]: captured=%u conflict=%u generation=%llu currentGeneration=%llu captures=%llu value=%u",

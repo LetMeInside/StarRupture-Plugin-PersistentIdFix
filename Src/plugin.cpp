@@ -303,7 +303,7 @@ static PluginInfo s_pluginInfo = {
     PERSISTENTIDFIX_VERSION_STRING,
     "Kian369",
     "Reuses unused persistent IDs from the loaded save to prevent persistent ID exhaustion",
-    PLUGIN_INTERFACE_VERSION,
+    PLUGIN_DECLARED_INTERFACE,
     PERSISTENT_ID_FIX_TARGET,
     PLUGIN_GAME_BUILT_CL,
     PluginLoadSetting(PluginReload::MENU) |

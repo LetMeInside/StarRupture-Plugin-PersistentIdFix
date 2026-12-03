@@ -262,9 +262,9 @@ namespace
         const char* ImmediateBaseFullName;
     };
 
-    const std::array<TagRegistryEntry, 12>& TagRegistry()
+    const std::array<TagRegistryEntry, 13>& TagRegistry()
     {
-        static const std::array<TagRegistryEntry, 12> registry{{
+        static const std::array<TagRegistryEntry, 13> registry{{
             { "ScriptStruct ChimeraMassCommon.CrMassSavableTag", "ScriptStruct MassEntity.MassTag" },
             { "ScriptStruct Chimera.CrMassEnviroWaveStageGrowbackTag", "ScriptStruct ChimeraMassCommon.CrMassSavableTag" },
             { "ScriptStruct Chimera.CrBuildingInfectionNonZeroTag", "ScriptStruct ChimeraMassCommon.CrMassSavableTag" },
@@ -276,7 +276,8 @@ namespace
             { "ScriptStruct Chimera.CrMassEnviroWaveStageFadeoutTag", "ScriptStruct ChimeraMassCommon.CrMassSavableTag" },
             { "ScriptStruct Chimera.CrMassEnviroWaveTypeHeatTag", "ScriptStruct ChimeraMassCommon.CrMassSavableTag" },
             { "ScriptStruct Chimera.CrMassEnviroWaveTypeColdTag", "ScriptStruct ChimeraMassCommon.CrMassSavableTag" },
-            { "ScriptStruct Chimera.CrMassTemperatureUpdatingTag", "ScriptStruct ChimeraMassCommon.CrMassSavableTag" }
+            { "ScriptStruct Chimera.CrMassTemperatureUpdatingTag", "ScriptStruct ChimeraMassCommon.CrMassSavableTag" },
+            { "ScriptStruct Chimera.CrMassInInteriorTag", "ScriptStruct ChimeraMassCommon.CrMassSavableTag" }
         }};
         return registry;
     }
