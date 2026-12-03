@@ -326,6 +326,44 @@ static void OnTick(
     const EPluginNetMode netMode =
         g_self->hooks->NetMode->GetNetMode();
 
+#ifdef MODLOADER_CLIENT_BUILD
+    std::uint64_t warningGeneration = 0;
+    bool certificationFailed = false;
+
+    if (g_gameWorldActive)
+    {
+        const auto coverage =
+            PersistentIdFixSourceReadObserver::GetCoverageSnapshot();
+
+        if (coverage.loadGeneration != 0 &&
+            coverage.inventoryCaptured &&
+            coverage.inventoryGeneration == coverage.loadGeneration &&
+            coverage.coverageAttachedToCurrentGeneration &&
+            coverage.attachedLoadGeneration == coverage.loadGeneration)
+        {
+            const AuthorityReadiness readiness =
+                GetAuthorityReadiness(netMode);
+
+            if (readiness == AuthorityReadiness::Authoritative)
+            {
+                warningGeneration = coverage.loadGeneration;
+                certificationFailed =
+                    !coverage.inventoryValid ||
+                    coverage.failedSections != 0 ||
+                    coverage.absentUnsupportedSections != 0;
+            }
+            else if (readiness == AuthorityReadiness::Unresolved)
+            {
+                warningGeneration = coverage.loadGeneration;
+            }
+        }
+    }
+
+    PersistentIdFixUI::CertificationFailureWarning::Update(
+        warningGeneration,
+        certificationFailed);
+#endif
+
     if (g_gameWorldActive)
     {
         const EPluginNetMode before =
@@ -627,6 +665,12 @@ static void OnAfterWorldEndPlay(
     LOG_INFO(
         "PersistentIdFix: gameplay world ended: %s",
         worldName != nullptr ? worldName : "<null>");
+
+#ifdef MODLOADER_CLIENT_BUILD
+    PersistentIdFixUI::CertificationFailureWarning::Update(
+        0,
+        false);
+#endif
 
     PersistentIdFixSourceReadObserver::LogCoverage(
         "world-end");

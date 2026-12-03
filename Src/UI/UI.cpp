@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <mutex>
 
 namespace
 {
@@ -20,6 +21,15 @@ namespace
 	bool g_keybindRegistered = false;
 
 	PluginWindowHints g_hints = {};
+	WidgetHandle g_warningWidget = nullptr;
+	PluginWindowHints g_warningHints = {};
+	std::mutex g_warningMutex;
+	std::uint64_t g_warningGeneration = 0;
+	std::uint64_t g_reportedWarningGeneration = 0;
+	std::uint64_t g_pendingWarningGeneration = 0;
+	std::uint64_t g_openWarningGeneration = 0;
+	void* g_warningInputCapture = nullptr;
+	bool g_warningPopupOpen = false;
 
 	constexpr float kWindowWidth = 270.0f;
 	constexpr float kWindowHeight = 180.0f;
@@ -382,6 +392,283 @@ namespace
 
 namespace PersistentIdFixUI
 {
+	void CertificationFailureWarning::Initialize()
+	{
+		if (g_self == nullptr ||
+			g_self->hooks == nullptr ||
+			g_self->hooks->UI == nullptr)
+		{
+			return;
+		}
+
+		g_warningHints = {};
+		g_warningHints.extra_window_flags =
+			PluginWindowFlags_NoTitleBar |
+			PluginWindowFlags_NoResize |
+			PluginWindowFlags_NoScrollbar |
+			PluginWindowFlags_NoBackground |
+			PluginWindowFlags_NoSavedSettings |
+			PluginWindowFlags_NoMouseInputs;
+
+		static PluginWidgetDesc warningWidgetDesc = {
+			"PersistentIdFix Certification Warning",
+			&CertificationFailureWarning::Render,
+			&g_warningHints
+		};
+
+		g_warningWidget =
+			g_self->hooks->UI->RegisterWidget(
+				&warningWidgetDesc);
+
+		if (g_warningWidget == nullptr)
+		{
+			return;
+		}
+
+		g_self->hooks->UI->SetWidgetVisible(
+			g_warningWidget,
+			true);
+	}
+
+	void CertificationFailureWarning::Shutdown()
+	{
+		if (g_self != nullptr &&
+			g_self->hooks != nullptr &&
+			g_self->hooks->UI != nullptr &&
+			g_warningWidget != nullptr)
+		{
+			g_self->hooks->UI->UnregisterWidget(
+				g_warningWidget);
+		}
+
+		g_warningWidget = nullptr;
+
+		ReleaseInputCapture();
+		g_warningPopupOpen = false;
+		g_openWarningGeneration = 0;
+		g_warningHints = {};
+
+		std::lock_guard<std::mutex> lock(g_warningMutex);
+		g_warningGeneration = 0;
+		g_reportedWarningGeneration = 0;
+		g_pendingWarningGeneration = 0;
+	}
+
+	void CertificationFailureWarning::Update(
+		std::uint64_t generation,
+		bool certificationFailed)
+	{
+		std::lock_guard<std::mutex> lock(g_warningMutex);
+
+		if (generation != g_warningGeneration)
+		{
+			g_warningGeneration = generation;
+			g_pendingWarningGeneration = 0;
+
+			if (generation != 0 &&
+				g_reportedWarningGeneration != generation)
+			{
+				g_reportedWarningGeneration = 0;
+			}
+		}
+
+		if (generation != 0 &&
+			certificationFailed &&
+			g_reportedWarningGeneration != generation)
+		{
+			g_reportedWarningGeneration = generation;
+			g_pendingWarningGeneration = generation;
+		}
+	}
+
+	void CertificationFailureWarning::Render(
+		IModLoaderImGui* ui)
+	{
+		if (ui == nullptr)
+		{
+			return;
+		}
+
+		std::uint64_t generation = 0;
+		std::uint64_t pendingGeneration = 0;
+
+		{
+			std::lock_guard<std::mutex> lock(g_warningMutex);
+			generation = g_warningGeneration;
+			pendingGeneration = g_pendingWarningGeneration;
+		}
+
+		const bool closedStalePopup =
+			CloseForEndedGeneration(
+				ui,
+				generation);
+
+		OpenPending(
+			ui,
+			generation,
+			pendingGeneration,
+			closedStalePopup);
+
+		if (!g_warningPopupOpen)
+		{
+			return;
+		}
+
+		RenderPopup(
+			ui,
+			g_openWarningGeneration);
+	}
+
+	bool CertificationFailureWarning::CloseForEndedGeneration(
+		IModLoaderImGui* ui,
+		std::uint64_t generation)
+	{
+		if (!g_warningPopupOpen || generation == g_openWarningGeneration)
+		{
+			return false;
+		}
+
+		if (ui->BeginPopupModal(
+			"Persistent-ID recycling unavailable###PersistentIdFixWarning",
+			nullptr,
+			0))
+		{
+			ui->CloseCurrentPopup();
+			ui->EndPopup();
+		}
+
+		ReleaseInputCapture();
+		g_warningPopupOpen = false;
+		g_openWarningGeneration = 0;
+
+		return true;
+	}
+
+	void CertificationFailureWarning::OpenPending(
+		IModLoaderImGui* ui,
+		std::uint64_t generation,
+		std::uint64_t pendingGeneration,
+		bool closedStalePopup)
+	{
+		if (closedStalePopup ||
+			g_warningPopupOpen ||
+			generation == 0 ||
+			pendingGeneration != generation)
+		{
+			return;
+		}
+
+		ui->OpenPopup(
+			"Persistent-ID recycling unavailable###PersistentIdFixWarning",
+			0);
+		g_warningPopupOpen = true;
+		g_openWarningGeneration = generation;
+
+		if (g_self != nullptr &&
+			g_self->hooks != nullptr &&
+			g_self->hooks->UI != nullptr &&
+			g_self->hooks->UI->AcquireInputCapture != nullptr)
+		{
+			g_warningInputCapture =
+				g_self->hooks->UI->AcquireInputCapture();
+		}
+	}
+
+	void CertificationFailureWarning::RenderPopup(
+		IModLoaderImGui* ui,
+		std::uint64_t generation)
+	{
+		float displayWidth = 0.0f;
+		ui->GetDisplaySize(&displayWidth, nullptr);
+
+		float popupWidth = 440.0f;
+		if (displayWidth > 0.0f && displayWidth < popupWidth + 32.0f)
+		{
+			popupWidth = displayWidth > 32.0f ? displayWidth - 32.0f : displayWidth;
+		}
+
+		ui->SetNextWindowSize(
+			popupWidth,
+			0.0f,
+			PluginCond_Appearing);
+
+		if (!ui->BeginPopupModal(
+			"Persistent-ID recycling unavailable###PersistentIdFixWarning",
+			nullptr,
+			PluginWindowFlags_NoSavedSettings))
+		{
+			if (!ui->IsPopupOpen(
+				"Persistent-ID recycling unavailable###PersistentIdFixWarning",
+				0))
+			{
+				Dismiss(generation);
+				ReleaseInputCapture();
+				g_warningPopupOpen = false;
+				g_openWarningGeneration = 0;
+			}
+
+			return;
+		}
+
+		ui->TextWrapped(
+			"Persistent-ID recycling is unavailable for this world because source certification failed. This does not mean your save is corrupted.");
+
+		constexpr char kDismissButtonLabel[] = "OK / Dismiss";
+		constexpr float buttonWidth = 120.0f;
+		const float contentStartX = ui->GetCursorPosX();
+		float availableContentWidth = 0.0f;
+		ui->GetContentRegionAvail(
+			&availableContentWidth,
+			nullptr);
+		ui->SetCursorPosX(
+			contentStartX + (availableContentWidth - buttonWidth) * 0.5f);
+
+		if (ui->ButtonSized(
+			kDismissButtonLabel,
+			buttonWidth,
+			ui->GetFrameHeight()))
+		{
+			ui->CloseCurrentPopup();
+			Dismiss(generation);
+			ReleaseInputCapture();
+			g_warningPopupOpen = false;
+			g_openWarningGeneration = 0;
+		}
+
+		ui->EndPopup();
+	}
+
+	void CertificationFailureWarning::ReleaseInputCapture()
+	{
+		if (g_warningInputCapture == nullptr)
+		{
+			return;
+		}
+
+		if (g_self != nullptr &&
+			g_self->hooks != nullptr &&
+			g_self->hooks->UI != nullptr &&
+			g_self->hooks->UI->ReleaseInputCapture != nullptr)
+		{
+			g_self->hooks->UI->ReleaseInputCapture(
+				g_warningInputCapture);
+		}
+
+		g_warningInputCapture = nullptr;
+	}
+
+	void CertificationFailureWarning::Dismiss(
+		std::uint64_t generation)
+	{
+		std::lock_guard<std::mutex> lock(g_warningMutex);
+
+		if (g_warningGeneration == generation &&
+			g_pendingWarningGeneration == generation)
+		{
+			g_pendingWarningGeneration = 0;
+		}
+	}
+
 	bool Initialize(IPluginSelf* self)
 	{
 		if (self == nullptr ||
@@ -430,6 +717,8 @@ namespace PersistentIdFixUI
 			return false;
 		}
 
+		CertificationFailureWarning::Initialize();
+
 		LOG_INFO(
 			"PersistentIdFix: statistics widget initialized");
 
@@ -438,6 +727,8 @@ namespace PersistentIdFixUI
 
 	void Shutdown()
 	{
+		CertificationFailureWarning::Shutdown();
+
 		UnregisterUIToggleKeybind();
 
 		if (g_self != nullptr &&
