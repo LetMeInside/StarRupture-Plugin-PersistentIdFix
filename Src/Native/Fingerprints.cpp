@@ -118,30 +118,35 @@ namespace PersistentIdFixFingerprints
 
         // UCrSaveSubsystem::OnPreLoadMap:
         //
-        // Historical Hotfix 0.3.5 entry sequence, retained for Server
-        // and legacy builds. The compiler emits a redundant 0x40 REX prefix
-        // on push rbx, so include the complete two-byte instruction
-        // rather than matching from its second byte.
+        // The compiler emits a redundant 0x40 REX prefix on push rbx, so
+        // include the complete two-byte instruction rather than matching
+        // from its second byte.
         //
         //   40 53                    push rbx
         //   48 83 EC 20              sub rsp,20h
         //   48 8B D9                 mov rbx,rcx
-        //   48 81 C1 78 01 00 00     add rcx,178h
+        //   48 81 C1 98 01 00 00     add rcx,198h (CL-131596)
         //   E8 ?? ?? ?? ??           call OnPreSaveLoaded broadcast helper
-        //   48 8B 93 10 01 00 00     mov rdx,[rbx+110h]
+        //   48 8B 93 18 01 00 00     mov rdx,[rbx+118h] (CL-131596)
         //   48 85 D2                 test rdx,rdx
         //   74 0C                    je cleanup-complete
         //
-        // +0x178 is UCrSaveSubsystem::OnPreSaveLoaded and +0x110 is
-        // the pending load-map handle. The fixed structural bytes
-        // through the +0x110 read/test distinguish this function from
-        // the unrelated prologue collision observed in the Client.
+        // CL-131596 Server PDB and native instructions place
+        // OnPreSaveLoaded at +0x198 and the pending load-map handle at
+        // +0x118. This PDB-verified CL-131596 Server sequence is used in all Server configurations.
         req = PLUGIN_SCAN_REQUEST_INIT;
         req.hookName =
             onPreLoadMapHookName;
 #if defined(MODLOADER_CLIENT_BUILD) && !defined(MODLOADER_SERVER_BUILD)
-        // CL-130045 PDB-verified entry: end the loading screen, broadcast
+        // CL-131596 Client PDB-verified entry: end the loading screen, broadcast
         // OnPreSaveLoaded at +0x198, then remove PreLoadMapHandle at +0x118.
+        req.pattern =
+            "40 53 48 83 EC 20 33 D2 48 8B D9 E8 ?? ?? ?? ?? "
+            "48 8D 8B 98 01 00 00 E8 ?? ?? ?? ?? "
+            "48 8B 93 18 01 00 00 48 85 D2 74 ??";
+#elif defined(MODLOADER_SERVER_BUILD)
+        // CL-131596 Dedicated Server entry, verified at the PDB symbol and
+        // native instruction sequence for this exact Server image.
         req.pattern =
             "40 53 48 83 EC 20 33 D2 48 8B D9 E8 ?? ?? ?? ?? "
             "48 8D 8B 98 01 00 00 E8 ?? ?? ?? ?? "

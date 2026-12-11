@@ -1,0 +1,66 @@
+[b][size=5]Prevent persistent ID exhaustion in long-running StarRupture worlds.[/size][/b]
+
+StarRupture assigns persistent IDs to saved entities such as buildings, machines, and rail drones. The available ID space is finite. In a long-running or heavily developed world, the counter can approach its maximum. Rail drones can consume many IDs over time, and deleting a drone does not necessarily return its ID to the normal allocator.
+
+Persistent ID exhaustion can lead to rollover, conflicting IDs, and serious save/load problems. One observed large-save case lost parts of a base after reloading. Persistent ID exhaustion is only one possible cause of missing entities; this is not a diagnosis of every disappearing building.
+
+[b][size=5]How PersistentIdFix helps[/size][/b]
+
+PersistentIdFix reuses IDs that are absent from the currently loaded save, rather than continually advancing the ID counter toward its limit. Existing persistent IDs are preserved. IDs freed during the current session are not immediately recycled.
+
+Client and Dedicated Server releases now use the same certified recycling architecture. Before reuse is enabled, PersistentIdFix checks supported authoritative save sources, protects the IDs found there, and constructs a reusable pool only after source certification and readiness checks succeed. The saved ID high-water value, world generation, occupied IDs, and assignment ledger are checked during safe activation and allocation. If required certification or another readiness check fails, the reusable pool stays inactive and normal allocation continues. A remote Client receives Server statistics; persistent-ID allocation remains authoritative on the Server.
+
+PersistentIdFix is preventive. It does not repair corrupted saves, restore missing entities, reindex existing IDs, reset the saved ID counter, or recover ID allocations exhausted before installation. Installing it must not be expected to reverse damage that has already occurred.
+
+[b][size=5]Who should use it?[/size][/b]
+
+PersistentIdFix is intended for long-running worlds, large bases, worlds with high rail-drone activity, saves approaching the persistent ID limit, and dedicated servers intended to keep a world running for a long time. It can be installed before a world approaches the limit.
+
+[b][size=5]Usage and statistics[/size][/b]
+
+PersistentIdFix works automatically; no routine interaction is needed. On the Client, press [b]F3[/b] to toggle the optional Live Statistics window. The key is configurable, and the window can be moved through AlienX ModLoader's [b]F2[/b] menu.
+
+Remote Dedicated Server statistics require the Server plugin. Both endpoints can exchange statistics across different PersistentIdFix release versions when they run ModLoader 1.27.0 or newer and both declare compatible wire formats. Older ModLoader versions retain exact plugin-release-version matching. The Client statistics window alone does not protect a remote Server's world.
+
+[b][size=5]Requirements and compatibility[/size][/b]
+
+[list]
+[*]StarRupture.
+[*]StarRupture game build CL-131596.
+[*]The Client and Dedicated Server packages require [url=https://www.nexusmods.com/starrupture/mods/89]AlienX Mod Loader[/url] with plugin interface v78 or newer (ModLoader 1.25.0 or newer).
+[*]Cross-version network compatibility requires ModLoader 1.27.0 or newer on both endpoints. PersistentIdFix was runtime-tested with ModLoader 1.28.1.
+[/list]
+
+The plugin has separate Client and Dedicated Server packages, both at version 1.5.0. Use the package for your installation. See the [url=https://github.com/{{REPO}}/releases]GitHub Releases[/url] page.
+
+[b][size=5]Installation[/size][/b]
+
+[b]Client[/b]
+
+[list]
+[*]Install AlienX Mod Loader and download the PersistentIdFix Client ZIP.
+[*]In Steam, right-click StarRupture and choose [b]Manage > Browse local files[/b].
+[*]Extract the ZIP into [i]StarRupture\Binaries\Win64\ModLoader\[/i]. The archive's [i]Plugins/[/i] folder places the DLL, JSON sidecar, and PDB in [i]ModLoader\Plugins\[/i].
+[/list]
+
+[b]Dedicated Server[/b]
+
+Install the Server ZIP into the Dedicated Server's own [i]ModLoader[/i] directory so its [i]Plugins/[/i] folder places the DLL, JSON sidecar, and PDB under [i]ModLoader\Plugins\[/i]. You can also copy those three files directly into that installation's Plugins directory.
+
+[b][size=5]Save compatibility and safety[/size][/b]
+
+PersistentIdFix works with the currently loaded save without a conversion step. It preserves existing persistent IDs and is designed to reuse IDs not present in that loaded save. Keep backups of important saves before installing mods or changing an existing world.
+
+The plugin is preventive, not a save-repair tool. It does not guarantee protection from unrelated data loss or repair damage from prior ID rollover or conflicts. Client hot-reload is supported only from the main menu. Server hot-reload is unsupported; restart the Dedicated Server after changing the plugin.
+
+[b][size=5]Testing[/size][/b]
+
+Owner testing covered Solo Client and Dedicated Server gameplay, certified ID recycling on both targets, remote Client authority isolation, remote statistics synchronization, saving and reloading, repeated gameplay sessions, and Client lifecycle transitions. This testing does not cover every possible game state or multiplayer configuration.
+
+[b][size=5]Source code and license[/size][/b]
+
+Source code is available in the [url=https://github.com/{{REPO}}]PersistentIdFix GitHub repository[/url]. Copyright (c) 2026 Kian369 / LetMeInside. PersistentIdFix is released under the [url=https://github.com/{{REPO}}/blob/{{TAG}}/LICENSE]MIT License[/url].
+
+[b][size=5]Report an issue[/size][/b]
+
+Report problems through [url=https://github.com/{{REPO}}/issues]GitHub Issues[/url]. Include the StarRupture game build, AlienX Mod Loader version, whether the issue is on Client or Dedicated Server, steps to reproduce it, and relevant ModLoader logs if available. Back up the affected save before investigating possible persistent ID issues.

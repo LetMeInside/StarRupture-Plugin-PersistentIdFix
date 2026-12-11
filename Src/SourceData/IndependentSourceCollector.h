@@ -14,7 +14,7 @@ namespace SDK
     struct FCrZiplineSaveData;
     struct FBaseCoreReplicationSaveData;
     struct FGameStateSaveData;
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
     struct FCrSenderConnectionsSaveData;
     struct FCrStorageShareableSubsystemSaveData;
     struct FBaseSiteAttackSubsystemSaveData;
@@ -59,7 +59,7 @@ namespace PersistentIdFixIndependentSourceCollector
         SectionSnapshot ziplineSubsystem;
         SectionSnapshot baseCoreReplication;
         SectionSnapshot gameStateData;
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         SectionSnapshot crPackageTransportReplicator;
         SectionSnapshot storageShareableSubsystemData;
         SectionSnapshot baseSiteAttackData;
@@ -118,7 +118,7 @@ namespace PersistentIdFixIndependentSourceCollector
         const SDK::UScriptStruct* structType,
         const SDK::FGameStateSaveData* data);
 
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
     // Collects sender and receiver persistent IDs from the validated transport map.
     bool ObserveCrPackageTransportReplicator(
         const SDK::UScriptStruct* structType,

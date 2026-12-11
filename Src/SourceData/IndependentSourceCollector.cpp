@@ -11,7 +11,7 @@
 
 #include "SDK/Chimera_structs.hpp"
 #include "SDK/CoreUObject_classes.hpp"
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
 #include "SDK/MassAIPrototypeEnemyRuntime_structs.hpp"
 #endif
 
@@ -44,13 +44,13 @@ namespace
     static_assert(sizeof(FCrBaseCoreSaveData) == 0x28);
     static_assert(sizeof(FGameStateSaveData) == 0x490);
     static_assert(sizeof(FCrCharacterPlayersBaseSaveData) == 0x50);
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
     static_assert(sizeof(FCrSenderConnectionsSaveData) == 0x58);
     static_assert(sizeof(FCrStorageShareableSubsystemSaveData) == 0x10);
     static_assert(sizeof(FCrStorageShareableSaveData) == 0x18);
     static_assert(sizeof(FBaseSiteAttackSubsystemSaveData) == 0xE0);
 #endif
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
     static_assert(sizeof(FCrCharacterPlayerBaseSaveDataPerPlayer) == 0x700);
 #else
     static_assert(sizeof(FCrCharacterPlayerBaseSaveDataPerPlayer) == 0x6F0);
@@ -84,7 +84,7 @@ namespace
     };
 
     constexpr std::array<DescriptorProfile,
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         9
 #else
         6
@@ -96,7 +96,7 @@ namespace
         { Section::ZiplineSubsystem, L"/Script/Chimera.CrZiplineSaveData", 0x50 },
         { Section::BaseCoreReplication, L"/Script/Chimera.BaseCoreReplicationSaveData", 0x38 },
         { Section::GameStateData, L"/Script/Chimera.GameStateSaveData", 0x490 },
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         { Section::CrPackageTransportReplicator, L"/Script/Chimera.CrSenderConnectionsSaveData", 0x58 },
         { Section::StorageShareableSubsystemData, L"/Script/Chimera.CrStorageShareableSubsystemSaveData", 0x10 },
         { Section::BaseSiteAttackData, L"/Script/MassAIPrototypeEnemyRuntime.BaseSiteAttackSubsystemSaveData", 0xE0 },
@@ -140,7 +140,6 @@ namespace
     static_assert(offsetof(NameConversionParams, ReturnValue) == 0x10);
     static_assert(sizeof(TArray<std::int32_t>) == 0x10);
     static_assert(alignof(TArray<std::int32_t>) == 8);
-
 
     std::atomic<std::uint64_t> g_gameStatePlayers{0};
     std::atomic<std::uint64_t> g_gameStateFloorValues{0};
@@ -569,7 +568,6 @@ namespace
 
         return true;
     }
-
 
     bool Emit(
         std::vector<std::uint32_t>& staged,
@@ -1016,7 +1014,7 @@ namespace PersistentIdFixIndependentSourceCollector
             });
     }
 
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
     bool ObserveCrPackageTransportReplicator(
         const UScriptStruct* structType,
         const FCrSenderConnectionsSaveData* data)
@@ -1368,7 +1366,7 @@ namespace PersistentIdFixIndependentSourceCollector
         result.ziplineSubsystem = SnapshotOf(Section::ZiplineSubsystem);
         result.baseCoreReplication = SnapshotOf(Section::BaseCoreReplication);
         result.gameStateData = SnapshotOf(Section::GameStateData);
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         result.crPackageTransportReplicator =
             SnapshotOf(Section::CrPackageTransportReplicator);
         result.storageShareableSubsystemData =
@@ -1469,7 +1467,7 @@ namespace PersistentIdFixIndependentSourceCollector
             phase,
             "GameState",
             snapshot.gameStateData);
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         LogSection(
             phase,
             "CrPackageTransportReplicator",
