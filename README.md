@@ -16,9 +16,14 @@ Exhausting the available IDs can lead to ID rollover, conflicting IDs, and serio
 
 PersistentIdFix prevents persistent ID exhaustion by reusing IDs that are absent from the currently loaded save, instead of continually moving the ID counter toward the limit.
 
+- Before reuse is enabled, the plugin checks the authoritative world save sources it supports and protects the persistent IDs found there. It builds a reusable pool only after source certification and the other readiness checks succeed.
+- The saved ID high-water value, current world generation, occupied IDs, and assignment ledger are checked as part of safe pool activation and allocation.
 - Existing persistent IDs are preserved, not renumbered.
 - IDs freed during the current session are not immediately recycled.
+- If required source certification or another readiness check fails, the plugin falls back to normal allocation without activating the reusable pool.
 - The plugin is preventive, not a save-repair tool.
+
+Client and Dedicated Server releases now use the same certified persistent-ID recycling architecture. Allocation remains authoritative to the local game or Dedicated Server world; a remote Client does not recycle IDs for a Server world.
 
 The banner illustrates ID reuse. PersistentIdFix does not reset or reindex the save's existing IDs or reset its saved ID counter.
 
@@ -36,16 +41,7 @@ You do not need to be near the ID limit before installing it. The plugin is desi
 
 ## Tested
 
-Reported testing includes:
-
-- StarRupture client and dedicated server.
-- Investigation with WinDbg.
-- Small saves and very large saves, including a save with a maximum persistent ID of **4,294,652,781**.
-- Saving, reloading, and continued play after ID reuse.
-- Dedicated server restart and world reload.
-- Continued play on a large save and testing by other players.
-
-No measurable loading-time penalty was observed on the tested large save. This observation is specific to that test, not a guarantee of zero overhead in every world or setup.
+Owner testing passed for large-save loading, Solo Client and Dedicated Server gameplay, source certification and certified ID recycling on both targets, remote Client authority isolation, remote statistics synchronization, saving and reloading, repeated gameplay sessions, and Client lifecycle transitions. This testing does not cover every possible game state or multiplayer configuration.
 
 ## Screenshots
 
@@ -60,7 +56,9 @@ The warning artwork illustrates the observed failure case described above; it is
 - StarRupture.
 - [AlienX Mod Loader](https://www.nexusmods.com/starrupture/mods/89).
 
-PersistentIdFix has separate **Client** and **Dedicated Server** release packages. Download the package for your installation from [GitHub Releases](https://github.com/LetMeInside/StarRupture-Plugin-PersistentIdFix/releases) and use compatible ModLoader and plugin releases.
+PersistentIdFix has separate **Client** and **Dedicated Server** release packages, both at version **1.5.0**. Download the package for your installation from [GitHub Releases](https://github.com/LetMeInside/StarRupture-Plugin-PersistentIdFix/releases).
+
+The supported game build is **CL-131596** and the required plugin interface is **78**. Use AlienX Mod Loader **1.25.0 or newer** for general plugin compatibility. Cross-version remote statistics additionally require ModLoader **1.27.0 or newer** on both endpoints; PersistentIdFix was runtime-tested with ModLoader **1.28.1**. The 1.27.0 minimum describes the loader feature used for compatible wire formats, not a PersistentIdFix runtime test on that release. Older ModLoader versions keep exact plugin-release-version matching for networked plugin data.
 
 ## Installation
 
@@ -84,7 +82,7 @@ PersistentIdFix works automatically; no routine user interaction is required.
 
 On the Client, press **F3** to toggle the **Live Statistics** window. The toggle key is configurable in the plugin's settings. Open ModLoader's **F2** menu to move the widget.
 
-Remote Dedicated Server statistics require matching Client and Server PersistentIdFix versions. The server must have the Server plugin installed; the Client statistics window alone does not protect a remote server's world.
+Remote Dedicated Server statistics require the Server plugin to be installed. Persistent-ID allocation remains authoritative on the Server: a connected Client receives Server statistics and does not independently recycle Server IDs. When both endpoints support ModLoader's wire compatibility mechanism and declare compatible wire formats, they can exchange plugin data across different PersistentIdFix release versions. Older ModLoader versions retain exact plugin-release-version matching. The Client statistics window alone does not protect a remote Server's world.
 
 ## Live Statistics
 

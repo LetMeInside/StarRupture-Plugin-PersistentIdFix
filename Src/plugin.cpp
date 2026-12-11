@@ -19,7 +19,6 @@
 #include <limits>
 #include <vector>
 
-
 IPluginSelf* g_self = nullptr;
 IPluginSelf* GetSelf() { return g_self; }
 
@@ -793,6 +792,16 @@ extern "C"
             g_self = nullptr;
             return false;
         }
+
+#if defined(_DEBUG) && defined(MODLOADER_SERVER_BUILD)
+        LOG_INFO(
+            "PersistentIdFix: build gameCL=%u target=DedicatedServer interface=78",
+            PLUGIN_GAME_BUILT_CL);
+#elif defined(_DEBUG) && defined(MODLOADER_CLIENT_BUILD)
+        LOG_INFO(
+            "PersistentIdFix: build gameCL=%u target=Client interface=78",
+            PLUGIN_GAME_BUILT_CL);
+#endif
 
         bool bInitConfig = false;
         bool bInitNativeHook = false;

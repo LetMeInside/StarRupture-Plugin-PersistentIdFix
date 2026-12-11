@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|x64">
@@ -25,6 +25,10 @@
       <Configuration>Server Debug</Configuration>
       <Platform>x64</Platform>
     </ProjectConfiguration>
+    <ProjectConfiguration Include="Server Debug Experimental|x64">
+      <Configuration>Server Debug Experimental</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
     <ProjectConfiguration Include="Server Release|x64">
       <Configuration>Server Release</Configuration>
       <Platform>x64</Platform>
@@ -38,7 +42,7 @@
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
-  <PropertyGroup Condition="'$(Configuration)'=='Debug' Or '$(Configuration)'=='Client Debug' Or '$(Configuration)'=='Client Debug Experimental' Or '$(Configuration)'=='Server Debug'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)'=='Debug' Or '$(Configuration)'=='Client Debug' Or '$(Configuration)'=='Client Debug Experimental' Or '$(Configuration)'=='Server Debug' Or '$(Configuration)'=='Server Debug Experimental'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
     <PlatformToolset>v143</PlatformToolset>
@@ -61,7 +65,7 @@
     <IntDir>$(SolutionDir)obj\$(ProjectName)\$(Platform)\$(Configuration)\</IntDir>
     <TargetExt>.dll</TargetExt>
   </PropertyGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug' Or '$(Configuration)'=='Client Debug' Or '$(Configuration)'=='Client Debug Experimental' Or '$(Configuration)'=='Server Debug'">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug' Or '$(Configuration)'=='Client Debug' Or '$(Configuration)'=='Client Debug Experimental' Or '$(Configuration)'=='Server Debug' Or '$(Configuration)'=='Server Debug Experimental'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
@@ -82,7 +86,7 @@
       <EnableUAC>false</EnableUAC>
     </Link>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)'=='Client Debug Experimental'">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Client Debug Experimental' Or '$(Configuration)'=='Server Debug Experimental'">
     <ClCompile>
       <PreprocessorDefinitions>PERSISTENTIDFIX_EXPERIMENTAL=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>

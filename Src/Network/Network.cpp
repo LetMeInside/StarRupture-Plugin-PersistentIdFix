@@ -16,6 +16,22 @@ namespace
 {
     constexpr std::uint8_t kNetworkSchemaVersion = 1;
 
+    // The wire id is the shared packet schema. Keep it unchanged while both
+    // packet layouts and their meanings remain compatible.
+    constexpr std::uint32_t kNetworkWireId =
+        kNetworkSchemaVersion;
+
+    constexpr PluginWireInfo kPluginWireInfo{
+        kNetworkWireId,
+        nullptr};
+
+    static_assert(
+        kNetworkWireId != 0 &&
+        kNetworkWireId == kNetworkSchemaVersion &&
+        kPluginWireInfo.wireId == kNetworkWireId &&
+        kPluginWireInfo.acceptVersions == nullptr,
+        "ModLoader wire ID must track the packet schema version");
+
     // The AlienX network interface does not provide a separate "plugin
     // missing" notification. If the UI is open and the remote server has
     // not become ready within this period, the UI may report that the
@@ -364,9 +380,9 @@ namespace
         PublishRemoteSnapshot(snapshot);
 
         /*
-         * A snapshot can only arrive through the loader's exact-version
-         * plugin network channel, so receipt confirms that the remote
-         * PersistentIdFix instance is actually communicating with us.
+         * A snapshot can only arrive through the loader-approved,
+         * wire-compatible plugin network channel, so receipt confirms that
+         * the remote PersistentIdFix instance is communicating with us.
          */
         g_serverReady = true;
     }
@@ -485,6 +501,13 @@ namespace
 
         ClearSubscriptions();
     }
+}
+
+
+extern "C" __declspec(dllexport)
+const PluginWireInfo* GetPluginWireInfo()
+{
+    return &kPluginWireInfo;
 }
 
 
@@ -913,7 +936,7 @@ namespace PersistentIdFixNetwork
          * This is necessarily an inference. The loader does not tell us
          * "PersistentIdFix is missing"; IsServerReady() can be false because
          * the server is still becoming ready, because the plugin is absent,
-         * or because the exact plugin version does not match.
+         * or because the peer's declared packet format is not compatible.
          */
         if (g_sessionActive &&
             !g_isServer &&

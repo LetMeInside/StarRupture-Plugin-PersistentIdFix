@@ -78,6 +78,12 @@ namespace
     // certificate has produced and promoted the staged pool.
     static bool g_certifiedPoolActive = false;
 
+#if defined(_DEBUG)
+    // Keep an exact but bounded record of successful certified reuse without
+    // per-entity diagnostic spam in Debug builds.
+    static std::atomic<std::uint32_t> g_reuseAssignmentLogCount{ 0 };
+#endif
+
     static bool g_sessionActive = false;
 
     static EPluginNetMode g_sessionNetMode = EPluginNetMode::Unknown;
@@ -2138,6 +2144,18 @@ namespace PersistentIdFixSystem
                     persistentIDSubsystem,
                     returnValue->ID);
                 PersistentIdFixStats::RecordAssignment();
+#if defined(_DEBUG)
+                if (g_reuseAssignmentLogCount.fetch_add(
+                        1,
+                        std::memory_order_relaxed) < 16)
+                {
+                    LOG_INFO(
+                        "PersistentIdFix: certified recycled ID assigned: id=%u handle=(%u,%u)",
+                        returnValue->ID,
+                        handle.Index,
+                        handle.SerialNumber);
+                }
+#endif
                 return returnValue;
 
             case PersistentIdAllocationResult::NoReusableId:

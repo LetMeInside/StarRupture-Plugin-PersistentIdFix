@@ -18,7 +18,7 @@ namespace PersistentIdFixSourceReadObserver
         BaseCoreReplicationHelper,
         CrPackageTransportReplicator,
         StorageShareableSubsystemData,
-        BaseSiteAttackData
+        BaseSiteAttackData,
     };
 
     enum class CertificationState : std::uint8_t
@@ -63,7 +63,7 @@ namespace PersistentIdFixSourceReadObserver
         bool inventoryZiplineReplicator = false;
         bool inventoryZiplineSubsystem = false;
         bool inventoryBaseCoreReplicationHelper = false;
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         bool inventoryCrPackageTransportReplicator = false;
         bool inventoryStorageShareableSubsystemData = false;
         bool inventoryBaseSiteAttackData = false;
@@ -83,7 +83,7 @@ namespace PersistentIdFixSourceReadObserver
             CertificationState::InventoryUnavailable;
         CertificationState baseCoreReplicationCertification =
             CertificationState::InventoryUnavailable;
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         CertificationState crPackageTransportReplicatorCertification =
             CertificationState::InventoryUnavailable;
         CertificationState storageShareableSubsystemDataCertification =
@@ -125,7 +125,7 @@ namespace PersistentIdFixSourceReadObserver
         std::uint64_t ziplineReplicatorReads = 0;
         std::uint64_t ziplineSubsystemReads = 0;
         std::uint64_t baseCoreReplicationHelperReads = 0;
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         std::uint64_t crPackageTransportReplicatorReads = 0;
         std::uint64_t crPackageTransportReplicatorFailedReads = 0;
         std::uint64_t storageShareableSubsystemDataReads = 0;

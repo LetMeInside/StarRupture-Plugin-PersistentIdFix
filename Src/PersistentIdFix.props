@@ -1,9 +1,18 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
-    <StarRupturePluginSDKRoot>$(SolutionDir)..\..\StarRupture-Plugin-SDK\</StarRupturePluginSDKRoot>
-    <GameSDKRoot Condition="'$(GameSDKRoot)' == ''">$(StarRupturePluginSDKRoot)StarRupture SDK</GameSDKRoot>
+    <PersistentIdFixExperimentalSDKRoot Condition="'$(PersistentIdFixExperimentalSDKRoot)' == ''">$(SolutionDir)..\..\StarRupture-Plugin-SDK</PersistentIdFixExperimentalSDKRoot>
     <PersistentIdFixNeedsInterface>78</PersistentIdFixNeedsInterface>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Client Debug Experimental' Or '$(Configuration)' == 'Server Debug Experimental'">
+    <StarRupturePluginSDKRoot>$([System.IO.Path]::GetFullPath('$(PersistentIdFixExperimentalSDKRoot)'))\</StarRupturePluginSDKRoot>
+    <GameSDKRoot>$(StarRupturePluginSDKRoot)StarRupture SDK</GameSDKRoot>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' != 'Client Debug Experimental' And '$(Configuration)' != 'Server Debug Experimental'">
+    <StarRupturePluginSDKRoot Condition="'$(StarRupturePluginSDKRoot)' == ''">$(SolutionDir)..\..\StarRupture-Plugin-SDK\</StarRupturePluginSDKRoot>
+    <GameSDKRoot Condition="'$(GameSDKRoot)' == ''">$(StarRupturePluginSDKRoot)StarRupture SDK</GameSDKRoot>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Debug' Or '$(Configuration)' == 'Release'">
@@ -16,7 +25,7 @@
     <StarRuptureSDKConfigDir>$(GameSDKRoot)\Client\;$(GameSDKRoot)\Client\SDK\</StarRuptureSDKConfigDir>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(Configuration)' == 'Server Debug' Or '$(Configuration)' == 'Server Release'">
+  <PropertyGroup Condition="'$(Configuration)' == 'Server Debug' Or '$(Configuration)' == 'Server Debug Experimental' Or '$(Configuration)' == 'Server Release'">
     <StarRuptureSDKSourceDir>$(GameSDKRoot)\Server\SDK\</StarRuptureSDKSourceDir>
     <StarRuptureSDKConfigDir>$(GameSDKRoot)\Server\;$(GameSDKRoot)\Server\SDK\</StarRuptureSDKConfigDir>
   </PropertyGroup>
@@ -38,7 +47,7 @@
     </ResourceCompile>
   </ItemDefinitionGroup>
 
-  <ItemDefinitionGroup Condition="'$(Configuration)' == 'Server Debug' Or '$(Configuration)' == 'Server Release'">
+  <ItemDefinitionGroup Condition="'$(Configuration)' == 'Server Debug' Or '$(Configuration)' == 'Server Debug Experimental' Or '$(Configuration)' == 'Server Release'">
     <ClCompile>
       <PreprocessorDefinitions>MODLOADER_SERVER_BUILD;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>

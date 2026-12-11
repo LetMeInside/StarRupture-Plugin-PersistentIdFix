@@ -3,6 +3,9 @@
 #include "MassFragmentClassifier.h"
 #include "IndependentSourceCollector.h"
 #include "SDK/Chimera_structs.hpp"
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
+#include "SDK/MassAIPrototypeEnemyRuntime_structs.hpp"
+#endif
 
 #include "plugin_helpers.h"
 
@@ -66,7 +69,7 @@ namespace
     std::atomic<bool> g_inventoryZiplineReplicator{ false };
     std::atomic<bool> g_inventoryZiplineSubsystem{ false };
     std::atomic<bool> g_inventoryBaseCoreReplicationHelper{ false };
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
     std::atomic<bool> g_inventoryCrPackageTransportReplicator{ false };
     std::atomic<bool> g_inventoryStorageShareableSubsystemData{ false };
     std::atomic<bool> g_inventoryBaseSiteAttackData{ false };
@@ -86,7 +89,7 @@ namespace
     std::atomic<std::uint64_t> g_ziplineReplicatorReads{ 0 };
     std::atomic<std::uint64_t> g_ziplineSubsystemReads{ 0 };
     std::atomic<std::uint64_t> g_baseCoreReplicationHelperReads{ 0 };
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
     std::atomic<std::uint64_t> g_crPackageTransportReplicatorReads{ 0 };
     std::atomic<std::uint64_t> g_crPackageTransportReplicatorFailedReads{ 0 };
     std::atomic<std::uint64_t> g_storageShareableSubsystemDataReads{ 0 };
@@ -156,7 +159,7 @@ namespace
         g_inventoryZiplineReplicator.store(false, std::memory_order_relaxed);
         g_inventoryZiplineSubsystem.store(false, std::memory_order_relaxed);
         g_inventoryBaseCoreReplicationHelper.store(false, std::memory_order_relaxed);
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         g_inventoryCrPackageTransportReplicator.store(false, std::memory_order_relaxed);
         g_inventoryStorageShareableSubsystemData.store(false, std::memory_order_relaxed);
         g_inventoryBaseSiteAttackData.store(false, std::memory_order_relaxed);
@@ -176,7 +179,7 @@ namespace
         g_ziplineReplicatorReads.store(0, std::memory_order_relaxed);
         g_ziplineSubsystemReads.store(0, std::memory_order_relaxed);
         g_baseCoreReplicationHelperReads.store(0, std::memory_order_relaxed);
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         g_crPackageTransportReplicatorReads.store(0, std::memory_order_relaxed);
         g_crPackageTransportReplicatorFailedReads.store(0, std::memory_order_relaxed);
         g_storageShareableSubsystemDataReads.store(0, std::memory_order_relaxed);
@@ -310,7 +313,7 @@ namespace
         bool ziplineReplicator = false;
         bool ziplineSubsystem = false;
         bool baseCore = false;
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         bool crPackageTransportReplicator = false;
         bool storageShareableSubsystemData = false;
         bool baseSiteAttackData = false;
@@ -380,7 +383,7 @@ namespace
                 if (!mark(baseCore))
                     return false;
             }
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
             else if (EqualsSection(view, L"CrPackageTransportReplicator"))
             {
                 if (!mark(crPackageTransportReplicator))
@@ -413,7 +416,7 @@ namespace
         g_inventoryZiplineReplicator.store(ziplineReplicator, std::memory_order_relaxed);
         g_inventoryZiplineSubsystem.store(ziplineSubsystem, std::memory_order_relaxed);
         g_inventoryBaseCoreReplicationHelper.store(baseCore, std::memory_order_relaxed);
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         g_inventoryCrPackageTransportReplicator.store(
             crPackageTransportReplicator,
             std::memory_order_relaxed);
@@ -523,7 +526,7 @@ namespace
             return SourceSection::BaseCoreReplicationHelper;
         }
 
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         if (EqualsSection(value, L"CrPackageTransportReplicator"))
             return SourceSection::CrPackageTransportReplicator;
 
@@ -611,8 +614,8 @@ namespace
             : CertificationState::Failed;
     }
 
-#if defined(MODLOADER_CLIENT_BUILD)
-    PersistentIdFixSourceReadObserver::CertificationState CertifyExperimentalIndependent(
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
+    PersistentIdFixSourceReadObserver::CertificationState CertifyExtendedIndependent(
         bool inventoryCaptured,
         bool inventoryValid,
         std::uint64_t inventoryGeneration,
@@ -781,7 +784,7 @@ namespace PersistentIdFixSourceReadObserver
                         return "ZiplineSubsystem";
                     case SourceSection::BaseCoreReplicationHelper:
                         return "BaseCoreReplicationHelper";
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
                     case SourceSection::CrPackageTransportReplicator:
                         return "CrPackageTransportReplicator";
                     case SourceSection::StorageShareableSubsystemData:
@@ -858,10 +861,9 @@ namespace PersistentIdFixSourceReadObserver
             const bool isFlowSaveData =
                 capturedName.Valid &&
                 EqualsSection(capturedNameView, L"FlowSaveData");
-
             bool safelyAbsent = false;
 
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
             if (section == SourceSection::CrPackageTransportReplicator ||
                 section == SourceSection::StorageShareableSubsystemData ||
                 section == SourceSection::BaseSiteAttackData)
@@ -986,7 +988,7 @@ namespace PersistentIdFixSourceReadObserver
                 PersistentIdFixIndependentSourceCollector::RecordReadFailure(
                     PersistentIdFixIndependentSourceCollector::Section::BaseCoreReplication);
                 break;
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
             case SourceSection::CrPackageTransportReplicator:
                 g_crPackageTransportReplicatorFailedReads.fetch_add(
                     1,
@@ -1112,7 +1114,7 @@ namespace PersistentIdFixSourceReadObserver
                     static_cast<const SDK::FBaseCoreReplicationSaveData*>(destination));
                 break;
 
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
             case SourceSection::CrPackageTransportReplicator:
                 PersistentIdFixIndependentSourceCollector::ObserveCrPackageTransportReplicator(
                     descriptor,
@@ -1196,7 +1198,7 @@ namespace PersistentIdFixSourceReadObserver
                 sectionCounter = &g_baseCoreReplicationHelperReads;
                 break;
 
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
             case SourceSection::CrPackageTransportReplicator:
                 sectionCounter = &g_crPackageTransportReplicatorReads;
                 break;
@@ -1276,7 +1278,7 @@ namespace PersistentIdFixSourceReadObserver
             g_inventoryZiplineSubsystem.load(std::memory_order_relaxed);
         snapshot.inventoryBaseCoreReplicationHelper =
             g_inventoryBaseCoreReplicationHelper.load(std::memory_order_relaxed);
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         snapshot.inventoryCrPackageTransportReplicator =
             g_inventoryCrPackageTransportReplicator.load(std::memory_order_relaxed);
         snapshot.inventoryStorageShareableSubsystemData =
@@ -1332,7 +1334,7 @@ namespace PersistentIdFixSourceReadObserver
         snapshot.baseCoreReplicationHelperReads =
             g_baseCoreReplicationHelperReads.load(
                 std::memory_order_relaxed);
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         snapshot.crPackageTransportReplicatorReads =
             g_crPackageTransportReplicatorReads.load(std::memory_order_relaxed);
         snapshot.crPackageTransportReplicatorFailedReads =
@@ -1436,12 +1438,12 @@ namespace PersistentIdFixSourceReadObserver
                 snapshot.baseCoreReplicationHelperReads,
                 independent.baseCoreReplication);
 
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         const bool descriptorRegistryReady =
             PersistentIdFixIndependentSourceCollector::IsDescriptorRegistryReady();
 
         snapshot.crPackageTransportReplicatorCertification =
-            CertifyExperimentalIndependent(
+            CertifyExtendedIndependent(
                 snapshot.inventoryCaptured,
                 snapshot.inventoryValid,
                 snapshot.inventoryGeneration,
@@ -1453,7 +1455,7 @@ namespace PersistentIdFixSourceReadObserver
                 independent.crPackageTransportReplicator);
 
         snapshot.storageShareableSubsystemDataCertification =
-            CertifyExperimentalIndependent(
+            CertifyExtendedIndependent(
                 snapshot.inventoryCaptured,
                 snapshot.inventoryValid,
                 snapshot.inventoryGeneration,
@@ -1465,7 +1467,7 @@ namespace PersistentIdFixSourceReadObserver
                 independent.storageShareableSubsystemData);
 
         snapshot.baseSiteAttackDataCertification =
-            CertifyExperimentalIndependent(
+            CertifyExtendedIndependent(
                 snapshot.inventoryCaptured,
                 snapshot.inventoryValid,
                 snapshot.inventoryGeneration,
@@ -1498,7 +1500,7 @@ namespace PersistentIdFixSourceReadObserver
         CountCertificationState(
             snapshot.baseCoreReplicationCertification,
             snapshot);
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         CountCertificationState(
             snapshot.crPackageTransportReplicatorCertification,
             snapshot);
@@ -1510,7 +1512,7 @@ namespace PersistentIdFixSourceReadObserver
             snapshot);
 #endif
 
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         const bool originalSevenCertified =
             snapshot.massCertification == CertificationState::Certified &&
             snapshot.buildingCustomNamesCertification == CertificationState::Certified &&
@@ -1542,6 +1544,7 @@ namespace PersistentIdFixSourceReadObserver
         snapshot.sourceCoverageComplete =
             snapshot.inventoryCaptured &&
             snapshot.inventoryValid &&
+            snapshot.inventoryGeneration == snapshot.loadGeneration &&
             snapshot.certifiedSections == 7 &&
             snapshot.pendingSections == 0 &&
             snapshot.failedSections == 0 &&
@@ -1623,7 +1626,7 @@ namespace PersistentIdFixSourceReadObserver
     {
         const CoverageSnapshot snapshot =
             GetCoverageSnapshot();
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         const auto collectorSnapshot =
             PersistentIdFixIndependentSourceCollector::GetSnapshot();
 #endif
@@ -1662,9 +1665,9 @@ namespace PersistentIdFixSourceReadObserver
             snapshot.inventoryZiplineSubsystem ? 1u : 0u,
             snapshot.inventoryBaseCoreReplicationHelper ? 1u : 0u);
 
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         LOG_INFO(
-            "PersistentIdFix: experimental source inventory [%s]: CrPackageTransportReplicator=%u StorageShareableSubsystemData=%u BaseSiteAttackData=%u generation=%llu inventoryGeneration=%llu",
+            "PersistentIdFix: extended source inventory [%s]: CrPackageTransportReplicator=%u StorageShareableSubsystemData=%u BaseSiteAttackData=%u generation=%llu inventoryGeneration=%llu",
             phase != nullptr ? phase : "<null>",
             snapshot.inventoryCrPackageTransportReplicator ? 1u : 0u,
             snapshot.inventoryStorageShareableSubsystemData ? 1u : 0u,
@@ -1684,9 +1687,9 @@ namespace PersistentIdFixSourceReadObserver
             CertificationStateName(snapshot.ziplineSubsystemCertification),
             CertificationStateName(snapshot.baseCoreReplicationCertification));
 
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         LOG_INFO(
-            "PersistentIdFix: experimental source certification [%s]: CrPackageTransportReplicator=%s StorageShareableSubsystemData=%s BaseSiteAttackData=%s",
+            "PersistentIdFix: extended source certification [%s]: CrPackageTransportReplicator=%s StorageShareableSubsystemData=%s BaseSiteAttackData=%s",
             phase != nullptr ? phase : "<null>",
             CertificationStateName(snapshot.crPackageTransportReplicatorCertification),
             CertificationStateName(snapshot.storageShareableSubsystemDataCertification),
@@ -1703,9 +1706,9 @@ namespace PersistentIdFixSourceReadObserver
             static_cast<unsigned long long>(snapshot.absentUnsupportedSections),
             static_cast<unsigned long long>(snapshot.inventoryUnavailableSections));
 
-#if defined(MODLOADER_CLIENT_BUILD)
+#if defined(MODLOADER_CLIENT_BUILD) || defined(MODLOADER_SERVER_BUILD)
         LOG_INFO(
-            "PersistentIdFix: experimental source outcomes [%s]: CrPackageTransportReplicator=read:%llu readFailed:%llu collect:%llu/%llu protectedIds:%llu StorageShareableSubsystemData=read:%llu readFailed:%llu collect:%llu/%llu protectedIds:%llu BaseSiteAttackData=read:%llu readFailed:%llu collect:%llu/%llu protectedIds:%llu certified=%llu safelyAbsent=%llu",
+            "PersistentIdFix: extended source outcomes [%s]: CrPackageTransportReplicator=read:%llu readFailed:%llu collect:%llu/%llu protectedIds:%llu StorageShareableSubsystemData=read:%llu readFailed:%llu collect:%llu/%llu protectedIds:%llu BaseSiteAttackData=read:%llu readFailed:%llu collect:%llu/%llu protectedIds:%llu certified=%llu safelyAbsent=%llu",
             phase != nullptr ? phase : "<null>",
             static_cast<unsigned long long>(snapshot.crPackageTransportReplicatorReads),
             static_cast<unsigned long long>(snapshot.crPackageTransportReplicatorFailedReads),
