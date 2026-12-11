@@ -3,15 +3,6 @@ name: Build PersistentIdFix
 on:
   workflow_dispatch:
     inputs:
-      target:
-        description: "Build one target for development, or both for a unified release"
-        required: true
-        type: choice
-        default: Both
-        options:
-          - Client
-          - Server
-          - Both
       publish:
         description: "Publish one unified GitHub Release and both Nexus packages"
         required: true
@@ -36,11 +27,10 @@ env:
   VERSION_HEADER: Src/resource.h
   CLIENT_CONFIGURATION: Client Release
   SERVER_CONFIGURATION: Server Release
-  BUILD_SELECTION: ${{ inputs.target }}
 
 jobs:
   build:
-    name: Build ${{ inputs.target }} targets
+    name: Build Client and Server
     if: ${{ inputs.publish || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop' }}
     runs-on: windows-latest
 
@@ -60,12 +50,6 @@ jobs:
         run: |
           throw "Publishing is restricted to refs/heads/main. Current ref: $env:GITHUB_REF"
 
-      - name: Require both targets for publishing
-        if: ${{ inputs.publish && inputs.target != 'Both' }}
-        shell: pwsh
-        run: |
-          throw 'Publishing requires target Both so both assets come from this run.'
-
       # --------------------------------------------------------
       # Show exactly what is being built
       # --------------------------------------------------------
@@ -77,8 +61,8 @@ jobs:
           Write-Host "Commit     : $env:GITHUB_SHA"
           Write-Host "Workspace  : $env:GITHUB_WORKSPACE"
 
-      # Resolve the official release once; its exact commit is used throughout this run.
-      - name: Resolve latest official Plugin SDK release
+      # Resolve Plugin SDK main once; its exact commit is used throughout this run.
+      - name: Resolve latest Plugin SDK main commit
         id: resolve_sdk
         shell: pwsh
         run: |
@@ -88,32 +72,19 @@ jobs:
             'X-GitHub-Api-Version' = '2022-11-28'
             'User-Agent' = 'PersistentIdFix-SDK-Resolver'
           }
-          $releaseUri = "https://api.github.com/repos/$repository/releases/latest"
-          try {
-            $release = Invoke-RestMethod -Uri $releaseUri -Headers $headers -Method Get
-          }
-          catch {
-            throw "Could not resolve the latest official release for $repository. No alternate revision will be used. $($_.Exception.Message)"
-          }
-          if ([string]::IsNullOrWhiteSpace($release.tag_name) -or $release.tag_name -match '[\r\n]') {
-            throw "GitHub returned no valid published release tag for $repository. No alternate revision will be used."
-          }
-          $encodedTag = [uri]::EscapeDataString($release.tag_name)
-          $commitUri = "https://api.github.com/repos/$repository/commits/$encodedTag"
+          $commitUri = "https://api.github.com/repos/$repository/commits/main"
           try {
             $commit = Invoke-RestMethod -Uri $commitUri -Headers $headers -Method Get
           }
           catch {
-            throw "Could not resolve release tag '$($release.tag_name)' to a commit for $repository. No alternate revision will be used. $($_.Exception.Message)"
+            throw "Could not resolve the latest main commit for $repository. No alternate revision will be used. $($_.Exception.Message)"
           }
           if ($commit.sha -notmatch '^[0-9a-fA-F]{40}$') {
-            throw "Release tag '$($release.tag_name)' for $repository did not resolve to a valid commit SHA."
+            throw "GitHub returned no valid main commit SHA for $repository."
           }
           $commitSha = $commit.sha.ToLowerInvariant()
-          "tag=$($release.tag_name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "commit=$commitSha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Plugin SDK release: $($release.tag_name)"
-          Write-Host "Plugin SDK commit:  $commitSha"
+          Write-Host "Resolved Plugin SDK main commit: $commitSha"
 
       # Official SDK checkout; its root is passed explicitly to MSBuild below.
       - name: Checkout StarRupture Plugin SDK
@@ -130,7 +101,7 @@ jobs:
           $sdkRoot = Join-Path $env:GITHUB_WORKSPACE "plugin-sdk"
           $modulePaths = git -C $sdkRoot config -f .gitmodules --get-regexp '^submodule\..*\.path$'
           if ($LASTEXITCODE -ne 0) {
-            throw "Could not read the selected Plugin SDK release's submodule declarations."
+            throw "Could not read the selected Plugin SDK commit's submodule declarations."
           }
           $gameModule = $null
           foreach ($line in $modulePaths) {
@@ -140,7 +111,7 @@ jobs:
             }
           }
           if (-not $gameModule) {
-            throw "The selected Plugin SDK release does not declare the expected Game SDK submodule."
+            throw "The selected Plugin SDK commit does not declare the expected Game SDK submodule."
           }
           $section = "submodule.$gameModule"
           $declaredUrl = git -C $sdkRoot config -f .gitmodules --get "$section.url"
@@ -152,7 +123,7 @@ jobs:
           git -C $sdkRoot config --local --replace-all "$section.url" "https://github.com/StarRupture-ModLoader/StarRupture-Game-SDK.git"
           if ($LASTEXITCODE -ne 0) { throw "Could not set the transferred Game SDK URL locally." }
           git -C $sdkRoot submodule update --init --recursive
-          if ($LASTEXITCODE -ne 0) { throw "Could not initialize the Game SDK revision pinned by the Plugin SDK release." }
+          if ($LASTEXITCODE -ne 0) { throw "Could not initialize the Game SDK revision pinned by the Plugin SDK commit." }
 
       # --------------------------------------------------------
       # Verify the expected SDK location
@@ -160,7 +131,6 @@ jobs:
       - name: Verify SDK location
         shell: pwsh
         env:
-          SDK_RELEASE_TAG: ${{ steps.resolve_sdk.outputs.tag }}
           SDK_COMMIT: ${{ steps.resolve_sdk.outputs.commit }}
         run: |
           $sdkRoot = Join-Path $env:GITHUB_WORKSPACE "plugin-sdk"
@@ -181,7 +151,7 @@ jobs:
           $gameSdkPath = Join-Path $sdkRoot "StarRupture SDK"
           $gitlink = git -C $sdkRoot ls-tree HEAD -- "StarRupture SDK"
           if ($LASTEXITCODE -ne 0 -or $gitlink -notmatch '^160000 commit ([0-9a-fA-F]{40})\s+StarRupture SDK$') {
-            throw "The selected Plugin SDK release has no valid Game SDK submodule gitlink."
+            throw "The selected Plugin SDK commit has no valid Game SDK submodule gitlink."
           }
           $expectedGameSdkCommit = $Matches[1].ToLowerInvariant()
           $gameSdkCommit = git -C $gameSdkPath rev-parse HEAD
@@ -189,7 +159,6 @@ jobs:
             throw "Game SDK submodule mismatch: expected $expectedGameSdkCommit, got $gameSdkCommit"
           }
 
-          Write-Host "Plugin SDK release: $env:SDK_RELEASE_TAG"
           Write-Host "Plugin SDK commit:  $sdkCommit"
           Write-Host "Game SDK commit:    $gameSdkCommit"
           Write-Host "SDK location and pinned submodule verified."
@@ -343,7 +312,6 @@ jobs:
       # Build Client
       # --------------------------------------------------------
       - name: Build Client Release
-        if: ${{ inputs.target != 'Server' }}
         shell: pwsh
         run: |
           $solution = Join-Path $env:GITHUB_WORKSPACE $env:SOLUTION_FILE
@@ -359,7 +327,6 @@ jobs:
       # Build Server
       # --------------------------------------------------------
       - name: Build Server Release
-        if: ${{ inputs.target != 'Client' }}
         shell: pwsh
         run: |
           $solution = Join-Path $env:GITHUB_WORKSPACE $env:SOLUTION_FILE
@@ -377,7 +344,7 @@ jobs:
       - name: Verify build outputs
         shell: pwsh
         run: |
-          $targets = if ($env:BUILD_SELECTION -eq 'Both') { @('Client', 'Server') } else { @($env:BUILD_SELECTION) }
+          $targets = @('Client', 'Server')
           foreach ($target in $targets) {
             $configuration = if ($target -eq 'Client') { $env:CLIENT_CONFIGURATION } else { $env:SERVER_CONFIGURATION }
             $output = Join-Path $env:GITHUB_WORKSPACE "bin/x64/$configuration/plugins"
@@ -394,7 +361,7 @@ jobs:
       - name: Verify DLL version resources
         shell: pwsh
         run: |
-          $targets = if ($env:BUILD_SELECTION -eq 'Both') { @('Client', 'Server') } else { @($env:BUILD_SELECTION) }
+          $targets = @('Client', 'Server')
           foreach ($target in $targets) {
             $configuration = if ($target -eq 'Client') { $env:CLIENT_CONFIGURATION } else { $env:SERVER_CONFIGURATION }
             $dll = Join-Path $env:GITHUB_WORKSPACE "bin/x64/$configuration/plugins/$env:PLUGIN_NAME.dll"
@@ -411,12 +378,12 @@ jobs:
             }
           }
       # --------------------------------------------------------
-      # Prepare package directories for the selected target set
+      # Prepare package directories for both targets
       # --------------------------------------------------------
       - name: Prepare package directories
         shell: pwsh
         run: |
-          $targets = if ($env:BUILD_SELECTION -eq 'Both') { @('Client', 'Server') } else { @($env:BUILD_SELECTION) }
+          $targets = @('Client', 'Server')
           $packageRoot = Join-Path $env:GITHUB_WORKSPACE 'package'
           foreach ($target in $targets) {
             New-Item -ItemType Directory -Force -Path (Join-Path $packageRoot "$target\Plugins") | Out-Null
@@ -425,7 +392,6 @@ jobs:
       # Generate Client sidecar manifest
       # --------------------------------------------------------
       - name: Generate Client sidecar manifest
-        if: ${{ inputs.target != 'Server' }}
         shell: pwsh
         run: |
           $path = Join-Path $env:GITHUB_WORKSPACE `
@@ -447,7 +413,6 @@ jobs:
       # Generate Server sidecar
       # --------------------------------------------------------
       - name: Generate Server sidecar manifest
-        if: ${{ inputs.target != 'Client' }}
         shell: pwsh
         run: |
           $path = Join-Path $env:GITHUB_WORKSPACE `
@@ -469,7 +434,6 @@ jobs:
       # Copy Client package files
       # --------------------------------------------------------
       - name: Stage Client package
-        if: ${{ inputs.target != 'Server' }}
         shell: pwsh
         run: |
           $package = Join-Path $env:GITHUB_WORKSPACE `
@@ -497,7 +461,6 @@ jobs:
       # Copy Server package files
       # --------------------------------------------------------
       - name: Stage Server package
-        if: ${{ inputs.target != 'Client' }}
         shell: pwsh
         run: |
           $package = Join-Path $env:GITHUB_WORKSPACE `
@@ -528,7 +491,6 @@ jobs:
       # It will later become a GitHub Release asset.
       # --------------------------------------------------------
       - name: Generate Client release manifest
-        if: ${{ inputs.target != 'Server' }}
         shell: pwsh
         run: |
           $path = Join-Path $env:GITHUB_WORKSPACE `
@@ -554,7 +516,6 @@ jobs:
       # Generate remote Server manifest
       # --------------------------------------------------------
       - name: Generate Server release manifest
-        if: ${{ inputs.target != 'Client' }}
         shell: pwsh
         run: |
           $path = Join-Path $env:GITHUB_WORKSPACE `
@@ -580,7 +541,6 @@ jobs:
       # Create Client ZIP
       # --------------------------------------------------------
       - name: Create Client ZIP
-        if: ${{ inputs.target != 'Server' }}
         shell: pwsh
         run: |
           $package = Join-Path $env:GITHUB_WORKSPACE `
@@ -600,7 +560,6 @@ jobs:
       # Create Server ZIP
       # --------------------------------------------------------
       - name: Create Server ZIP
-        if: ${{ inputs.target != 'Client' }}
         shell: pwsh
         run: |
           $package = Join-Path $env:GITHUB_WORKSPACE `
@@ -623,7 +582,7 @@ jobs:
         shell: pwsh
         run: |
           $root = $env:GITHUB_WORKSPACE
-          $targets = if ($env:BUILD_SELECTION -eq 'Both') { @('Client', 'Server') } else { @($env:BUILD_SELECTION) }
+          $targets = @('Client', 'Server')
           foreach ($target in $targets) {
             $manifestTarget = $target.ToLowerInvariant()
             $zip = Join-Path $root "$env:PLUGIN_NAME-$target-v$env:VERSION.zip"
@@ -652,7 +611,6 @@ jobs:
       # These are not GitHub Releases or Nexus uploads.
       # --------------------------------------------------------
       - name: Upload Client build artifact
-        if: ${{ inputs.target != 'Server' }}
         uses: actions/upload-artifact@v6
         with:
           name: ${{ env.PLUGIN_NAME }}-Client-v${{ env.VERSION }}
@@ -663,7 +621,6 @@ jobs:
           if-no-files-found: error
 
       - name: Upload Server build artifact
-        if: ${{ inputs.target != 'Client' }}
         uses: actions/upload-artifact@v6
         with:
           name: ${{ env.PLUGIN_NAME }}-Server-v${{ env.VERSION }}
